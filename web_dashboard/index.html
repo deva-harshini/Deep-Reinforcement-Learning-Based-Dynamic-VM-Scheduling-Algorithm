@@ -1,890 +1,511 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CloudSim DRL Engine v2.0 | Enterprise Cloud Resource Scheduler</title>
-    <!-- Google Fonts: Inter & JetBrains Mono -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link
-        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-        rel="stylesheet">
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js CDN -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Lucide Icons CDN -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ["Inter", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
-                        mono: ["JetBrains Mono", "Fira Code", "monospace"],
-                    },
-                    colors: {
-                        brand: {
-                            50: "#EFF6FF",
-                            100: "#DBEAFE",
-                            500: "#3B82F6",
-                            600: "#2563EB",
-                            700: "#1D4ED8",
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <style>
-        body {
-            background-color: #F9FAFB;
-            color: #111827;
-            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-        }
-
-        .enterprise-card {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            border-radius: 0.75rem;
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-            transition: box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-
-        .enterprise-card:hover {
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -1px rgba(0, 0, 0, 0.04);
-            border-color: #D1D5DB;
-        }
-
-        .blade-server {
-            background-color: #FFFFFF;
-            border: 1px solid #E5E7EB;
-            border-radius: 0.5rem;
-            transition: all 0.2s ease;
-        }
-
-        .blade-server.active {
-            border-left: 3px solid #059669;
-        }
-
-        .blade-server.high-load {
-            border-left: 3px solid #D97706;
-            background-color: #FFFBEB;
-        }
-
-        .blade-server.sla-breach {
-            border-left: 3px solid #DC2626;
-            background-color: #FEF2F2;
-        }
-
-        .blade-server.sleeping {
-            border-left: 3px solid #9CA3AF;
-            background-color: #F9FAFB;
-            opacity: 0.75;
-        }
-
-        .migration-pulse {
-            animation: pulse-border 1.5s infinite;
-        }
-
-        @keyframes pulse-border {
-
-            0%,
-            100% {
-                border-color: #2563EB;
-                box-shadow: 0 0 6px rgba(37, 99, 235, 0.35);
-            }
-
-            50% {
-                border-color: #93C5FD;
-                box-shadow: 0 0 2px rgba(37, 99, 235, 0.15);
-            }
-        }
-
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-
-        ::-webkit-scrollbar-track {
-            background: #F3F4F6;
-        }
-
-        ::-webkit-scrollbar-thumb {
-            background: #D1D5DB;
-            border-radius: 4px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-            background: #9CA3AF;
-        }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CloudSim DRL — Dynamic VM Scheduler</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 </head>
+<body class="bg-[#F7F9FC] text-slate-900 antialiased selection:bg-blue-600 selection:text-white">
 
-<body class="min-h-screen flex flex-col font-sans selection:bg-blue-600 selection:text-white">
+  <div class="min-h-dvh flex">
 
-    <!-- Top Navigation Bar -->
-    <header class="border-b border-gray-200 bg-white sticky top-0 z-50 px-6 py-3 shadow-xs">
-        <div class="max-w-[1780px] mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+    <!-- Desktop Fixed Left Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-[#E8EDF4] z-30">
+      <div id="desktop-sidebar-host" class="flex flex-col h-full"></div>
+    </aside>
 
-            <!-- Branding -->
-            <div class="flex items-center gap-3.5">
-                <div class="w-9 h-9 rounded-lg bg-blue-600 flex items-center justify-center shadow-xs text-white">
-                    <i data-lucide="activity" class="w-5 h-5"></i>
+    <!-- Mobile Navigation Drawer (<dialog>) -->
+    <dialog id="mobile-drawer" class="Drawer lg:hidden" aria-label="Primary navigation">
+      <div class="Drawer-scroller">
+        <nav class="Drawer-sheet">
+          <div class="flex items-center justify-between px-4 pt-4 pb-2 border-b border-slate-100">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Navigation</span>
+            <button id="drawer-close-btn" type="button" aria-label="Close menu" autofocus
+              class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+          <div id="mobile-sidebar-host" class="flex-1 flex flex-col"></div>
+        </nav>
+      </div>
+    </dialog>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+
+      <!-- Slim Single-Row Top Header -->
+      <header class="sticky top-0 z-20 bg-white/95 backdrop-blur-sm border-b border-[#E8EDF4] px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Left: Hamburger + Page Title -->
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="drawer-open-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-drawer"
+            class="lg:hidden w-9 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center text-slate-700 shrink-0 cursor-pointer">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+          <h1 id="page-title" class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">Overview</h1>
+        </div>
+
+        <!-- Center: Algorithm & Workload Dropdown Selectors -->
+        <div class="hidden md:flex items-center gap-2 bg-[#F7F9FC] border border-[#E8EDF4] rounded-xl p-1">
+          <label class="sr-only" for="header-algo-select">Scheduling Algorithm</label>
+          <select id="header-algo-select"
+            class="bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer">
+            <option value="MaskablePPO">MaskablePPO (DRL)</option>
+            <option value="MMT">MMT (Min Migration)</option>
+            <option value="Local Regression">Local Regression (LR)</option>
+            <option value="Power-Spread">Power-Spread</option>
+          </select>
+
+          <label class="sr-only" for="header-workload-select">Workload Profile</label>
+          <select id="header-workload-select"
+            class="bg-white border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/30 cursor-pointer max-w-[190px]">
+            <option value="sinusoidal">Sinusoidal Wave</option>
+            <option value="surge">Traffic Surge</option>
+            <option value="stochastic">Stochastic Noise</option>
+            <option value="linear">Linear Ramp</option>
+          </select>
+        </div>
+
+        <!-- Right: One Compact Status Pill -->
+        <div id="status-pill"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full border border-amber-200 bg-amber-50 text-amber-700 text-xs font-semibold shrink-0 whitespace-nowrap">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+          <span id="status-text">Connecting</span>
+        </div>
+      </header>
+
+      <!-- Mobile Compact Controls Strip (< md) -->
+      <div class="md:hidden bg-white border-b border-[#E8EDF4] px-4 py-2.5 flex items-center gap-2">
+        <select id="mobile-algo-select" aria-label="Algorithm"
+          class="flex-1 min-w-0 bg-[#F7F9FC] border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-800">
+          <option value="MaskablePPO">MaskablePPO</option>
+          <option value="MMT">MMT</option>
+          <option value="Local Regression">Local Regression</option>
+          <option value="Power-Spread">Power-Spread</option>
+        </select>
+        <select id="mobile-workload-select" aria-label="Workload"
+          class="flex-1 min-w-0 bg-[#F7F9FC] border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-800">
+          <option value="sinusoidal">Sinusoidal</option>
+          <option value="surge">Surge</option>
+          <option value="stochastic">Stochastic</option>
+          <option value="linear">Linear Ramp</option>
+        </select>
+      </div>
+
+      <!-- Toast Feedback Banner -->
+      <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+      <!-- Page Content Container -->
+      <main class="flex-1 p-4 sm:p-6 max-w-[1600px] w-full mx-auto space-y-6">
+
+        <!-- VIEW 1 & 2: OVERVIEW / LIVE DATACENTER -->
+        <section id="view-overview" class="space-y-6">
+
+          <!-- 4 Primary KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <!-- KPI 1: Datacenter Power -->
+            <div class="saas-card p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-500 shrink-0">
+                <i data-lucide="zap" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-medium text-slate-500">Datacenter Power (W)</div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span id="kpi-power" class="text-2xl font-bold text-slate-900 tabular-nums">
+                    <span class="inline-block w-20 h-7 skeleton"></span>
+                  </span>
+                  <span id="kpi-power-saved" class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full tabular-nums">--% saved</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPI 2: Energy & EDP -->
+            <div class="saas-card p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-violet-50 border border-violet-100 flex items-center justify-center text-violet-600 shrink-0">
+                <i data-lucide="battery-charging" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-medium text-slate-500">Energy (kWh)</div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span id="kpi-energy" class="text-2xl font-bold text-slate-900 tabular-nums">
+                    <span class="inline-block w-20 h-7 skeleton"></span>
+                  </span>
+                  <span id="kpi-edp" class="text-xs font-medium text-slate-500 tabular-nums">EDP -- MJ·s</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPI 3: SLA Violation Rate -->
+            <div class="saas-card p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-sky-50 border border-sky-100 flex items-center justify-center text-sky-600 shrink-0">
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-medium text-slate-500">SLA Violation Rate (%)</div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span id="kpi-sla" class="text-2xl font-bold text-slate-900 tabular-nums">
+                    <span class="inline-block w-16 h-7 skeleton"></span>
+                  </span>
+                  <span id="kpi-sla-count" class="text-xs font-medium text-slate-500 tabular-nums">0 breaches</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- KPI 4: VM Migrations & Host Ratio -->
+            <div class="saas-card p-5 flex items-center gap-4">
+              <div class="w-12 h-12 rounded-full bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600 shrink-0">
+                <i data-lucide="arrow-left-right" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-xs font-medium text-slate-500">VM Migrations</div>
+                <div class="mt-1 flex items-baseline gap-2 flex-wrap">
+                  <span id="kpi-migrations" class="text-2xl font-bold text-slate-900 tabular-nums">
+                    <span class="inline-block w-14 h-7 skeleton"></span>
+                  </span>
+                  <span id="kpi-host-ratio" class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full tabular-nums">-- / -- Active·Sleep</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Charts Row: 8-col Smooth Area Chart + 4-col Host Resource & Inference Panel -->
+          <div id="overview-charts-row" class="grid grid-cols-1 xl:grid-cols-12 gap-6">
+            <!-- Smooth Rolling Area Chart -->
+            <div class="saas-card p-5 xl:col-span-8 flex flex-col">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div>
+                  <h2 class="text-sm font-bold text-slate-900">Real-Time Datacenter Power Telemetry</h2>
+                  <p class="text-xs text-slate-500">60-step rolling SPECpower_ssj2008 curve vs. Static Baseline (1250W)</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  <select id="chart-compare-select" aria-label="Compare Heuristic Overlay"
+                    class="bg-[#F7F9FC] border border-slate-200 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-700 cursor-pointer">
+                    <option value="">Overlay Heuristic: None</option>
+                    <option value="MMT">Overlay: MMT</option>
+                    <option value="Local Regression">Overlay: Local Regression</option>
+                    <option value="Power-Spread">Overlay: Power-Spread</option>
+                  </select>
+                  <span id="sim-step-badge" class="font-mono-tabular px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">Step 0 / 60</span>
+                </div>
+              </div>
+              <div class="relative flex-1 min-h-[280px] sm:min-h-[320px]">
+                <canvas id="power-area-chart"></canvas>
+              </div>
+            </div>
+
+            <!-- Right-Side Panel: Compact Grouped Bar Chart + Quick Inference Trigger -->
+            <div class="xl:col-span-4 flex flex-col gap-5">
+              <div class="saas-card p-5 flex-1 flex flex-col">
+                <div class="flex items-center justify-between mb-3">
+                  <div>
+                    <h2 class="text-sm font-bold text-slate-900">Host Resource Telemetry</h2>
+                    <p class="text-xs text-slate-500">CPU, RAM, Net & Queue across Host-00–09</p>
+                  </div>
+                </div>
+                <div class="relative flex-1 min-h-[220px]">
+                  <canvas id="host-grouped-chart"></canvas>
+                </div>
+              </div>
+
+              <!-- Quick Single Inference Card -->
+              <div class="saas-card p-5 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">40-D Policy Forward Pass</h3>
+                    <p class="text-xs text-slate-500">Inspect real PyTorch MaskablePPO logits & 95% RAM mask</p>
+                  </div>
+                  <span id="quick-inf-latency" class="text-xs font-mono-tabular font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">Ready</span>
+                </div>
+                <button id="btn-inspect-inference" type="button"
+                  class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-2 transition cursor-pointer shadow-xs">
+                  <i data-lucide="cpu" class="w-4 h-4"></i>
+                  <span>Inspect Single Inference</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Rack Summary Strip (Prominent in Live Datacenter View) -->
+          <div id="live-rack-strip" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="saas-card p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-blue-700 uppercase tracking-wider">Rack A — High Performance (Hosts 00–04)</span>
+                <span class="text-[11px] text-slate-500 font-mono-tabular">Quad-Core 2.5GHz · 16GB RAM · 250W Max</span>
+              </div>
+              <div id="rack-a-pills" class="grid grid-cols-5 gap-2"></div>
+            </div>
+            <div class="saas-card p-4">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-violet-700 uppercase tracking-wider">Rack B — Energy Saver (Hosts 05–09)</span>
+                <span class="text-[11px] text-slate-500 font-mono-tabular">Dual-Core 3.0GHz · 8GB RAM · 180W Max</span>
+              </div>
+              <div id="rack-b-pills" class="grid grid-cols-5 gap-2"></div>
+            </div>
+          </div>
+
+          <!-- Host & VM Status Table -->
+          <div class="saas-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#E8EDF4] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">Physical Hosts Status (10 Heterogeneous Nodes)</h2>
+                <p class="text-xs text-slate-500">Live SPECpower utilization, RAM masking state, and expandable VM details</p>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] font-medium">
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">ACTIVE</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70">RAM-MASKED ≥95%</span>
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">SLEEPING</span>
+              </div>
+            </div>
+
+            <div tabindex="0" role="region" aria-label="Physical hosts status table" class="table-wrapper">
+              <table class="host-table text-left text-xs">
+                <thead class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider border-b border-[#E8EDF4]">
+                  <tr>
+                    <th class="py-3 px-4">Host</th>
+                    <th class="py-3 px-3">CPU %</th>
+                    <th class="py-3 px-3">RAM %</th>
+                    <th class="py-3 px-3">Network</th>
+                    <th class="py-3 px-3">Queue</th>
+                    <th class="py-3 px-3">Power</th>
+                    <th class="py-3 px-3">Status</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="hosts-table-body" class="divide-y divide-slate-100 bg-white">
+                  <tr>
+                    <td colspan="8" class="p-4">
+                      <div class="space-y-2.5">
+                        <div class="h-8 skeleton w-full"></div>
+                        <div class="h-8 skeleton w-full"></div>
+                        <div class="h-8 skeleton w-full"></div>
+                      </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 20-VM Allocation Matrix -->
+          <div class="saas-card p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">20-VM Live Allocation Matrix</h2>
+                <p class="text-xs text-slate-500">VMs highlight in real time with source → target transition when live migrations occur</p>
+              </div>
+              <div id="recent-migration-badge" class="text-xs font-mono-tabular text-slate-500">0 migrations this tick</div>
+            </div>
+            <div id="vm-matrix-grid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-10 gap-2.5"></div>
+          </div>
+
+        </section>
+
+        <!-- VIEW 3: BENCHMARK SUITE -->
+        <section id="view-benchmark" class="hidden space-y-6">
+          <div class="saas-card p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Comparative Multi-Algorithm Benchmark Suite</h2>
+              <p class="text-xs text-slate-500">Evaluates MaskablePPO, MMT, Local Regression, and Power-Spread on the identical deterministic workload trace</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <select id="benchmark-steps-select" aria-label="Benchmark Steps"
+                class="bg-[#F7F9FC] border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-slate-800">
+                <option value="40">40 Steps / Policy</option>
+                <option value="60" selected>60 Steps / Policy</option>
+                <option value="100">100 Steps / Policy</option>
+              </select>
+              <button id="btn-run-benchmark" type="button"
+                class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer transition shadow-xs">
+                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                <span>Run Benchmark</span>
+              </button>
+              <button id="btn-export-csv" type="button" disabled
+                class="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed transition">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Side-by-Side Comparison Charts -->
+          <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="saas-card p-4">
+              <h3 class="text-xs font-bold text-slate-700 mb-2">Total Energy (kWh)</h3>
+              <div class="h-48"><canvas id="bench-energy-chart"></canvas></div>
+            </div>
+            <div class="saas-card p-4">
+              <h3 class="text-xs font-bold text-slate-700 mb-2">Energy-Delay Product (MJ·s)</h3>
+              <div class="h-48"><canvas id="bench-edp-chart"></canvas></div>
+            </div>
+            <div class="saas-card p-4">
+              <h3 class="text-xs font-bold text-slate-700 mb-2">VM Migrations</h3>
+              <div class="h-48"><canvas id="bench-migrations-chart"></canvas></div>
+            </div>
+            <div class="saas-card p-4">
+              <h3 class="text-xs font-bold text-slate-700 mb-2">SLA Violation Rate (%)</h3>
+              <div class="h-48"><canvas id="bench-sla-chart"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Overlay Power Curve -->
+          <div class="saas-card p-5">
+            <h3 class="text-sm font-bold text-slate-900 mb-3">Step-by-Step Power Trajectory Comparison</h3>
+            <div class="h-64"><canvas id="bench-curve-chart"></canvas></div>
+          </div>
+
+          <!-- Benchmark Summary Table -->
+          <div class="saas-card overflow-hidden">
+            <div class="px-5 py-4 border-b border-[#E8EDF4]">
+              <h3 class="text-sm font-bold text-slate-900">Benchmark Comparative Matrix</h3>
+            </div>
+            <div class="table-wrapper">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-[#F8FAFC] text-[11px] font-semibold uppercase tracking-wider text-slate-500 border-b border-[#E8EDF4]">
+                  <tr>
+                    <th class="py-3 px-4">Algorithm</th>
+                    <th class="py-3 px-3">Avg Power (W)</th>
+                    <th class="py-3 px-3">Energy (kWh)</th>
+                    <th class="py-3 px-3">EDP (MJ·s)</th>
+                    <th class="py-3 px-3">VM Migrations</th>
+                    <th class="py-3 px-3">SLA Violation (%)</th>
+                    <th class="py-3 px-4">Hosts Sleeping</th>
+                  </tr>
+                </thead>
+                <tbody id="benchmark-table-body" class="divide-y divide-slate-100 bg-white font-mono-tabular">
+                  <tr>
+                    <td colspan="7" class="py-8 text-center text-slate-400 font-sans">Click "Run Benchmark" to compare all 4 scheduling algorithms live.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: TRAINING CONVERGENCE -->
+        <section id="view-training" class="hidden space-y-6">
+          <div class="saas-card p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 class="text-base font-bold text-slate-900">MaskablePPO Training Convergence (50,000 Timesteps)</h2>
+                <p id="training-source-label" class="text-xs text-slate-500">Loading real TensorBoard scalar checkpoints...</p>
+              </div>
+              <span class="text-xs font-mono-tabular px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200/70">Converged Policy Weights</span>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div>
+                <h3 class="text-xs font-bold text-slate-700 mb-2">Mean Step Reward Trajectory</h3>
+                <div class="h-72"><canvas id="training-reward-chart"></canvas></div>
+              </div>
+              <div>
+                <h3 class="text-xs font-bold text-slate-700 mb-2">Mean Datacenter Power Draw (W)</h3>
+                <div class="h-72"><canvas id="training-power-chart"></canvas></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 5: MDP ARCHITECTURE -->
+        <section id="view-mdp" class="hidden space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="saas-card p-6 space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <i data-lucide="boxes" class="w-5 h-5"></i>
                 </div>
                 <div>
-                    <div class="flex items-center gap-2">
-                        <span class="font-bold text-lg tracking-tight text-gray-900">CloudSim DRL Engine</span>
-                        <span
-                            class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">v2.0
-                            Enterprise</span>
-                        <span
-                            class="px-2 py-0.5 rounded text-[11px] font-mono font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">Action-Masked
-                            PPO</span>
-                    </div>
-                    <p class="text-xs text-gray-500 font-mono">Autonomous VM Consolidation & SPECpower Datacenter
-                        Telemetry</p>
+                  <h2 class="text-base font-bold text-slate-900">40-Dimensional State Space ($S_t$)</h2>
+                  <p class="text-xs text-slate-500">Normalized telemetry across 10 heterogeneous blade hosts</p>
                 </div>
+              </div>
+              <div class="space-y-2.5 text-xs">
+                <div class="p-3 rounded-xl bg-[#F7F9FC] border border-[#E8EDF4] flex justify-between">
+                  <span class="font-semibold text-slate-700">Indices [0..9] — Host CPU Utilization</span>
+                  <span class="font-mono-tabular text-blue-600">[0.0, 1.0]</span>
+                </div>
+                <div class="p-3 rounded-xl bg-[#F7F9FC] border border-[#E8EDF4] flex justify-between">
+                  <span class="font-semibold text-slate-700">Indices [10..19] — Host RAM Utilization (Mask Target)</span>
+                  <span class="font-mono-tabular text-violet-600">[0.0, 1.0]</span>
+                </div>
+                <div class="p-3 rounded-xl bg-[#F7F9FC] border border-[#E8EDF4] flex justify-between">
+                  <span class="font-semibold text-slate-700">Indices [20..29] — Host Network Bandwidth</span>
+                  <span class="font-mono-tabular text-emerald-600">[0.0, 1.0]</span>
+                </div>
+                <div class="p-3 rounded-xl bg-[#F7F9FC] border border-[#E8EDF4] flex justify-between">
+                  <span class="font-semibold text-slate-700">Indices [30..39] — Host Task Queue Load Ratio</span>
+                  <span class="font-mono-tabular text-amber-600">[0.0, 1.0]</span>
+                </div>
+              </div>
             </div>
 
-            <!-- Status Badges -->
-            <div class="flex items-center gap-2.5 flex-wrap">
-                <div id="backend-status-badge"
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-mono text-gray-700">
-                    <span id="backend-status-led" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                    <span id="backend-status-text">Backend: Connecting...</span>
+            <div class="saas-card p-6 space-y-4">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="shield-alert" class="w-5 h-5"></i>
                 </div>
-
-                <div
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-mono text-gray-700">
-                    <span id="ws-indicator" class="w-2 h-2 rounded-full bg-gray-400"></span>
-                    <span id="ws-label">Live Stream: Standby</span>
-                </div>
-
-                <div
-                    class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-50/70 border border-blue-200 text-xs font-mono text-blue-900">
-                    <span class="w-2 h-2 rounded-full bg-blue-600"></span>
-                    <span id="model-status-text">Model: <span class="font-semibold text-blue-700"
-                            id="model-status-val">Checking...</span></span>
-                </div>
-
-                <div
-                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-mono text-gray-600">
-                    <i data-lucide="clock" class="w-3.5 h-3.5 text-gray-400"></i>
-                    <span id="live-clock">00:00:00 UTC</span>
-                </div>
-
-                <button onclick="openApiConfigModal()"
-                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-gray-50 border border-gray-200 text-xs font-mono text-gray-700 transition cursor-pointer shadow-2xs">
-                    <i data-lucide="globe" class="w-3.5 h-3.5 text-blue-600"></i>
-                    <span id="api-host-label">API Endpoint</span>
-                    <i data-lucide="settings" class="w-3 h-3 text-gray-400"></i>
-                </button>
-
-                <a id="swagger-link" href="#" target="_blank"
-                    class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-gray-50 text-blue-600 border border-blue-200 text-xs font-medium transition shadow-2xs">
-                    <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i>
-                    <span>Swagger API</span>
-                </a>
-
-                <button onclick="openBenchmarkModal()"
-                    class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white shadow-xs transition cursor-pointer">
-                    <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
-                    <span>Benchmark Suite</span>
-                </button>
-            </div>
-        </div>
-    </header>
-
-    <!-- Section Tabs -->
-    <div class="bg-white border-b border-gray-200 px-6 pt-2">
-        <div class="max-w-[1780px] mx-auto flex space-x-8 text-xs font-mono font-medium">
-            <button onclick="switchTab('telemetry')" id="tab-telemetry"
-                class="py-2.5 border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 cursor-pointer">
-                <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-                <span>Live Datacenter Canvas</span>
-            </button>
-            <button onclick="switchTab('training')" id="tab-training"
-                class="py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-900 flex items-center gap-2 cursor-pointer">
-                <i data-lucide="line-chart" class="w-4 h-4"></i>
-                <span>Agent Training Convergence</span>
-            </button>
-            <button onclick="switchTab('mdp')" id="tab-mdp"
-                class="py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-900 flex items-center gap-2 cursor-pointer">
-                <i data-lucide="cpu" class="w-4 h-4"></i>
-                <span>40-Feature MDP Architecture</span>
-            </button>
-        </div>
-    </div>
-
-    <!-- Cold-Start Resilience Banner -->
-    <div id="warmup-banner" class="hidden transition-all duration-300 px-6 pt-4 max-w-[1780px] mx-auto w-full">
-        <div class="rounded-xl border border-amber-200 bg-amber-50/90 p-4 shadow-sm">
-            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div class="flex items-center gap-3.5">
-                    <div
-                        class="relative flex items-center justify-center w-10 h-10 rounded-lg bg-amber-100 border border-amber-300 text-amber-700 shrink-0">
-                        <i data-lucide="loader-2" class="w-5 h-5 animate-spin"></i>
-                    </div>
-
-                    <div>
-                        <div class="flex items-center gap-2.5 flex-wrap">
-                            <h3 id="warmup-title"
-                                class="font-bold text-sm tracking-wide text-amber-950 flex items-center gap-2">
-                                Cloud Instance Warming Up (~30s)...
-                            </h3>
-                            <span id="warmup-pill"
-                                class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-100 text-amber-800 border border-amber-300">
-                                Demo Mode Replay Active
-                            </span>
-                        </div>
-                        <p id="warmup-desc" class="text-xs text-amber-800 mt-0.5">
-                            Backend is spinning up from idle state. Standard precomputed telemetry is replaying in
-                            offline mode until the live backend responds.
-                        </p>
-                    </div>
-                </div>
-
-                <div class="flex items-center gap-3 shrink-0 font-mono text-xs">
-                    <button onclick="checkBackendHealth(true)"
-                        class="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white font-semibold transition cursor-pointer shadow-xs flex items-center gap-1.5">
-                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                        <span>Retry Live Connect</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- TAB 1: TELEMETRY VIEW -->
-    <main id="view-telemetry" class="flex-1 max-w-[1780px] w-full mx-auto px-6 py-6 space-y-6">
-
-        <!-- Executive KPI Ribbon -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">Datacenter Power</span>
-                    <i data-lucide="zap" class="w-4 h-4 text-amber-500"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-power"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-gray-900 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">W</span>
-                    </div>
-                    <div class="flex items-center gap-1 mt-1 text-xs text-emerald-600 font-mono font-medium">
-                        <i data-lucide="arrow-down-right" class="w-3.5 h-3.5"></i>
-                        <span id="kpi-power-saving">--% energy saved</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">Energy (kWh)</span>
-                    <i data-lucide="battery-charging" class="w-4 h-4 text-emerald-600"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-energy"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-gray-900 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">kWh</span>
-                    </div>
-                    <span class="text-xs text-gray-500 font-mono mt-1 block">SPECpower Model</span>
-                </div>
-            </div>
-
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">SLA Violation Rate</span>
-                    <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-sla"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-emerald-600 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">%</span>
-                    </div>
-                    <span class="text-xs text-emerald-700 font-mono font-medium mt-1 block">&le; 0.05% SLA Bound</span>
-                </div>
-            </div>
-
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">VM Migrations</span>
-                    <i data-lucide="arrow-left-right" class="w-4 h-4 text-blue-600"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-migrations"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-gray-900 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">total</span>
-                    </div>
-                    <span class="text-xs text-gray-500 font-mono mt-1 block">Low Churn Index</span>
-                </div>
-            </div>
-
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">Physical Servers</span>
-                    <i data-lucide="server" class="w-4 h-4 text-purple-600"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-active-hosts"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-emerald-600 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">Active / </span>
-                        <span id="kpi-sleep-hosts" class="font-mono text-xl font-bold text-gray-500">--</span>
-                        <span class="text-xs text-gray-500 font-mono">Sleep</span>
-                    </div>
-                    <span class="text-xs text-gray-500 font-mono mt-1 block">Consolidated Hosts</span>
-                </div>
-            </div>
-
-            <div class="enterprise-card p-4 flex flex-col justify-between">
-                <div class="flex items-center justify-between text-gray-500">
-                    <span class="text-xs font-mono font-medium uppercase tracking-wider">EDP Metric</span>
-                    <i data-lucide="gauge" class="w-4 h-4 text-blue-600"></i>
-                </div>
-                <div class="mt-2">
-                    <div class="flex items-baseline gap-1.5">
-                        <span id="kpi-edp"
-                            class="font-mono text-2xl lg:text-3xl font-bold text-gray-900 tracking-tight">--</span>
-                        <span class="text-xs text-gray-500 font-mono">MJ&middot;s</span>
-                    </div>
-                    <span class="text-xs text-gray-500 font-mono mt-1 block">Energy-Delay Product</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- 3-Column Core Workspace -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-            <!-- Left 8 Columns -->
-            <div class="lg:col-span-8 space-y-6">
-
-                <div class="enterprise-card p-5 space-y-4">
-                    <div
-                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
-                        <div>
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="server" class="w-4 h-4 text-emerald-600"></i>
-                                <h2 class="font-bold text-base text-gray-900">Physical Datacenter Racks (10 Blade Hosts)
-                                </h2>
-                            </div>
-                            <p class="text-xs text-gray-500 font-mono">Real-time SPECpower load, CPU/RAM utilization,
-                                and dynamic power draw gauges</p>
-                        </div>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div class="space-y-2.5">
-                            <div
-                                class="flex items-center justify-between px-2 text-xs font-mono text-blue-700 border-b border-gray-100 pb-1.5">
-                                <span class="font-bold flex items-center gap-1.5">
-                                    <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
-                                    RACK A: High Performance (Type A)
-                                </span>
-                                <span class="text-[11px] text-gray-500">Quad-Core / 16GB RAM</span>
-                            </div>
-                            <div id="rack-a-blades" class="space-y-2.5"></div>
-                        </div>
-
-                        <div class="space-y-2.5">
-                            <div
-                                class="flex items-center justify-between px-2 text-xs font-mono text-purple-700 border-b border-gray-100 pb-1.5">
-                                <span class="font-bold flex items-center gap-1.5">
-                                    <i data-lucide="leaf" class="w-3.5 h-3.5"></i>
-                                    RACK B: Energy Saver (Type B)
-                                </span>
-                                <span class="text-[11px] text-gray-500">Dual-Core / 8GB RAM</span>
-                            </div>
-                            <div id="rack-b-blades" class="space-y-2.5"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="enterprise-card p-5 space-y-3">
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
-                            <h3 class="font-bold text-sm text-gray-900">Dynamic 20-VM Allocation Matrix</h3>
-                        </div>
-                    </div>
-                    <div id="vm-matrix" class="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-10 gap-2.5"></div>
-                </div>
-
-            </div>
-
-            <!-- Right 4 Columns -->
-            <div class="lg:col-span-4 space-y-6">
-
-                <div class="enterprise-card p-5 space-y-4">
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="sliders" class="w-4 h-4 text-blue-600"></i>
-                            <h3 class="font-bold text-sm text-gray-900">Simulation Controller</h3>
-                        </div>
-                        <span id="sim-status-badge"
-                            class="px-2.5 py-0.5 rounded text-xs font-mono font-semibold bg-gray-100 text-gray-600 border border-gray-200">IDLE</span>
-                    </div>
-
-                    <div>
-                        <label
-                            class="block text-xs font-mono font-medium text-gray-600 uppercase tracking-wider mb-1.5">Scheduling
-                            Algorithm</label>
-                        <select id="policy-select"
-                            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs font-sans text-gray-900 focus:outline-none focus:border-blue-500 shadow-2xs">
-                            <option value="MaskablePPO (Trained DRL Agent)">🧠 MaskablePPO (Trained DRL Agent) - Ours
-                            </option>
-                            <option value="First-Fit Consolidation Heuristic">📦 First-Fit Consolidation Heuristic
-                            </option>
-                            <option value="Minimum Migration Time (MMT)">⚡ Minimum Migration Time (MMT)</option>
-                            <option value="Local Regression (LR) CPU Trend Predictor">📈 Local Regression (LR) CPU Trend
-                                Predictor</option>
-                            <option value="Power-Spread Load Distribution">🌐 Power-Spread Load Distribution</option>
-                            <option value="Random Uniform Baseline">🎲 Random Uniform Baseline</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label
-                            class="block text-xs font-mono font-medium text-gray-600 uppercase tracking-wider mb-1.5">Workload
-                            Profile Pattern</label>
-                        <select id="workload-select" onchange="handleWorkloadPatternChange(this.value)"
-                            class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs font-sans text-gray-900 focus:outline-none focus:border-blue-500 shadow-2xs">
-                            <option value="sinusoidal">🌊 Sinusoidal Cyclic Wave</option>
-                            <option value="surge">⚡ Sudden Surge & Flash Crowd</option>
-                            <option value="stochastic">🎲 Stochastic Gaussian Variance</option>
-                            <option value="linear">📈 Continuous Linear Ramp-Up</option>
-                            <option value="custom" id="custom-option" disabled>📁 Custom Uploaded Trace</option>
-                        </select>
-                    </div>
-
-                    <div class="pt-2 flex gap-2.5">
-                        <button id="btn-start" onclick="startSimulation()"
-                            class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-xs shadow-xs flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50">
-                            <i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i>
-                            <span>Execute Simulation</span>
-                        </button>
-                        <button id="btn-stop" onclick="stopSimulation()"
-                            class="px-4 bg-white hover:bg-red-50 text-red-600 font-semibold py-2.5 rounded-lg text-xs border border-red-200 shadow-2xs flex items-center justify-center gap-1.5 transition cursor-pointer disabled:opacity-50">
-                            <i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i>
-                            <span>Stop</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Custom Trace Dropzone -->
-                <div class="enterprise-card p-5 space-y-3.5">
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="upload-cloud" class="w-4 h-4 text-blue-600"></i>
-                            <h3 class="font-bold text-sm text-gray-900">Upload Workload Trace</h3>
-                        </div>
-                    </div>
-                    <div id="dropzone" onclick="document.getElementById('workload-file-input').click()"
-                        class="border-2 border-dashed border-gray-300 hover:border-blue-400 bg-gray-50/60 rounded-xl p-4 text-center cursor-pointer transition flex flex-col items-center justify-center gap-1.5">
-                        <i data-lucide="file-up" class="w-5 h-5 text-blue-600"></i>
-                        <span class="text-xs font-semibold text-blue-600">Click to upload .CSV or .JSON</span>
-                        <input id="workload-file-input" type="file" accept=".csv,.json" class="hidden"
-                            onchange="handleWorkloadFileSelect(event)">
-                    </div>
-                    <button onclick="loadSampleWorkloadTrace()"
-                        class="text-blue-600 hover:underline text-xs font-medium w-full text-center">Load Sample
-                        SPECpower Trace</button>
-                </div>
-
-                <!-- Direct Inference Probe -->
-                <div class="enterprise-card p-5 space-y-3.5">
-                    <div class="flex items-center justify-between border-b border-gray-100 pb-2.5">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="terminal" class="w-4 h-4 text-blue-600"></i>
-                            <h3 class="font-bold text-sm text-gray-900">Direct Inference Probe</h3>
-                        </div>
-                    </div>
-                    <button id="btn-test-inference" onclick="testInference()"
-                        class="w-full bg-white hover:bg-gray-50 text-gray-800 border border-gray-300 rounded-lg py-2.5 text-xs font-mono flex items-center justify-center gap-2 shadow-2xs">
-                        <i data-lucide="cpu" class="w-3.5 h-3.5 text-blue-600"></i>
-                        <span>Inspect Single Inference</span>
-                    </button>
-                    <div id="inference-result-box"
-                        class="hidden bg-gray-50 p-3 rounded-lg border border-gray-200 font-mono text-xs space-y-1">
-                        <div class="flex justify-between text-gray-600">
-                            <span id="inf-status">Status: Standby</span>
-                            <span id="inf-latency" class="text-blue-700 font-semibold">-- ms</span>
-                        </div>
-                        <div id="inf-decisions"
-                            class="grid grid-cols-5 gap-1 text-[10px] text-center pt-2 border-t border-gray-200"></div>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-
-        <!-- Analytical Charts -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="enterprise-card p-5 space-y-3">
-                <h3 class="font-bold text-sm text-gray-900">Total Power Draw vs Static Baseline (1250W)</h3>
-                <div class="h-64"><canvas id="powerChart"></canvas></div>
-            </div>
-            <div class="enterprise-card p-5 space-y-3">
-                <h3 class="font-bold text-sm text-gray-900">Physical Host CPU & RAM Utilization</h3>
-                <div class="h-64"><canvas id="utilizationChart"></canvas></div>
-            </div>
-        </div>
-
-    </main>
-
-    <!-- TAB 2: TRAINING CONVERGENCE -->
-    <main id="view-training" class="hidden flex-1 max-w-[1780px] w-full mx-auto px-6 py-6 space-y-6">
-        <div class="enterprise-card p-6 space-y-4">
-            <div class="flex justify-between items-center border-b border-gray-200 pb-3">
                 <div>
-                    <h2 class="text-base font-bold text-gray-900">MaskablePPO Agent Training Execution History</h2>
-                    <p class="text-xs text-gray-500 font-mono">50,000 Step Convergence Log on SPECpower Datacenter
-                        Topology</p>
+                  <h2 class="text-base font-bold text-slate-900">Action Masking & Safe Fallback Guard</h2>
+                  <p class="text-xs text-slate-500">MultiDiscrete([10] * 20) over 20 VMs & 10 Hosts</p>
                 </div>
+              </div>
+              <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
+                <p><strong>1. Invalid Action Pruning:</strong> Hosts at or above <code class="font-mono-tabular bg-slate-100 px-1.5 py-0.5 rounded text-slate-900">95% RAM</code> receive zero logit probability in the PyTorch categorical distribution before sampling.</p>
+                <p><strong>2. Safe Fallback Guard:</strong> If all active hosts saturate ≥ 95% RAM simultaneously, the guard wakes the lowest-utilization sleeping host (or safely queues onto the minimum-load host) so logits never produce <code class="font-mono-tabular bg-slate-100 px-1.5 py-0.5 rounded">NaN</code>.</p>
+                <p><strong>3. Reward Formulation:</strong> <code class="font-mono-tabular bg-slate-100 px-2 py-1 rounded block mt-1 text-slate-900">R_t = -(0.005 * Power_W + 2.0 * SLA_Violations + 0.5 * Migrations)</code></p>
+              </div>
             </div>
-            <div class="h-80 w-full"><canvas id="trainingChart"></canvas></div>
-        </div>
-    </main>
+          </div>
+        </section>
 
-    <!-- TAB 3: 40-FEATURE MDP ARCHITECTURE -->
-    <main id="view-mdp" class="hidden flex-1 max-w-[1780px] w-full mx-auto px-6 py-6 space-y-6">
-        <div class="enterprise-card p-6 space-y-4">
-            <h2 class="text-base font-bold text-gray-900">40-Feature Observation Vector ($S_t$) & MDP Breakdown</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-                <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-2">
-                    <div class="font-bold text-blue-700">Observation Space Structure</div>
-                    <div>• <strong>Indices 0..9:</strong> Host CPU Utilization Ratios [0.0 - 1.0]</div>
-                    <div>• <strong>Indices 10..19:</strong> Host RAM Utilization Ratios [0.0 - 1.0]</div>
-                    <div>• <strong>Indices 20..29:</strong> Network Bandwidth Load Ratios [0.0 - 1.0]</div>
-                    <div>• <strong>Indices 30..39:</strong> Task Queue Occupancy Ratios</div>
-                </div>
-                <div class="p-4 bg-gray-50 border border-gray-200 rounded-lg space-y-2">
-                    <div class="font-bold text-emerald-700">Action Space & Safety Masking</div>
-                    <div>• <strong>Action Space:</strong> MultiDiscrete([10] * 20)</div>
-                    <div>• <strong>Action Mask:</strong> Zero-probability assigned to hosts exceeding 95% RAM
-                        utilization.</div>
-                    <div>• <strong>Reward Function:</strong> $R_t = -(\alpha \cdot P_{watts} + \beta \cdot SLA_{viol} +
-                        \gamma \cdot Migs)$</div>
-                </div>
-            </div>
-        </div>
-    </main>
-
-    <!-- Benchmark Modal -->
-    <div id="benchmark-modal"
-        class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-        <div
-            class="enterprise-card bg-white rounded-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5 border border-gray-200">
-            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                <h2 class="font-bold text-lg text-gray-900">Multi-Policy Comparative Benchmark Suite</h2>
-                <button onclick="closeBenchmarkModal()"
-                    class="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center text-gray-500">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
-            </div>
-            <button id="btn-run-benchmark" onclick="executeBenchmarkSuite()"
-                class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-mono text-xs rounded-lg font-semibold">Execute
-                Benchmark</button>
-            <div class="overflow-x-auto border border-gray-200 rounded-lg">
-                <table class="w-full text-left text-xs font-mono">
-                    <thead class="bg-gray-50 text-gray-600 border-b border-gray-200">
-                        <tr>
-                            <th class="py-3 px-3">Algorithm</th>
-                            <th class="py-3 px-3">Avg Power (W)</th>
-                            <th class="py-3 px-3">SLA Viol (%)</th>
-                            <th class="py-3 px-3">Migrations</th>
-                            <th class="py-3 px-3">EDP (MJ·s)</th>
-                            <th class="py-3 px-3">Verdict</th>
-                        </tr>
-                    </thead>
-                    <tbody id="benchmark-table-body" class="divide-y divide-gray-100 text-gray-800 bg-white">
-                        <tr>
-                            <td colspan="6" class="py-6 text-center text-gray-400">Click Execute Benchmark to evaluate
-                                all policies.</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+      </main>
     </div>
+  </div>
 
-    <!-- API Config Modal -->
-    <div id="api-config-modal"
-        class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-        <div
-            class="enterprise-card bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl border border-gray-200">
-            <h3 class="font-bold text-base text-gray-900">Backend Endpoint Override</h3>
-            <input id="custom-api-input" type="text" placeholder="https://cloudsim-drl-backend.onrender.com"
-                class="w-full bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs font-mono text-gray-900">
-            <div class="flex justify-end gap-2">
-                <button onclick="closeApiConfigModal()"
-                    class="px-3 py-2 rounded-lg bg-gray-100 text-xs font-mono">Cancel</button>
-                <button onclick="saveApiBaseUrl()"
-                    class="px-4 py-2 rounded-lg bg-blue-600 text-xs font-mono text-white font-semibold">Save &
-                    Connect</button>
-            </div>
-        </div>
+  <!-- MODAL 1: Single Inference Inspector (<dialog closedby="any">) -->
+  <dialog id="inference-modal" class="saas-modal" closedby="any" aria-labelledby="inference-modal-title">
+    <div class="px-6 py-4 border-b border-[#E8EDF4] flex items-center justify-between bg-white">
+      <div>
+        <h1 id="inference-modal-title" class="text-base font-bold text-slate-900">Single-Step MaskablePPO Inference Inspector</h1>
+        <p id="inference-modal-subtitle" class="text-xs text-slate-500">Real PyTorch forward pass on the active 40-D datacenter telemetry vector</p>
+      </div>
+      <button type="button" id="close-inference-modal" aria-label="Close inference modal"
+        class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
     </div>
+    <div id="inference-modal-body" class="p-6 overflow-y-auto space-y-5 bg-[#F7F9FC]"></div>
+  </dialog>
 
-    <!-- Script Logic -->
-    <script>
-        lucide.createIcons();
+  <!-- MODAL 2: API Settings (<dialog closedby="any">) -->
+  <dialog id="api-settings-modal" class="saas-modal modal-sm" closedby="any" aria-labelledby="api-settings-title">
+    <div class="px-6 py-4 border-b border-[#E8EDF4] flex items-center justify-between bg-white">
+      <h1 id="api-settings-title" class="text-base font-bold text-slate-900">API Connection Settings</h1>
+      <button type="button" id="close-api-modal" aria-label="Close settings modal"
+        class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+    <form id="api-settings-form" class="p-6 space-y-4 bg-white">
+      <div>
+        <label for="api-url-input" class="block text-xs font-semibold text-slate-700 mb-1.5">Backend API Base URL</label>
+        <input id="api-url-input" type="url" required placeholder="https://cloudsim-drl-backend.onrender.com"
+          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono-tabular text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        <p class="mt-1.5 text-[11px] text-slate-500">WebSockets automatically upgrade to <code class="font-mono-tabular">wss://</code> on HTTPS origins.</p>
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button type="button" id="reset-api-url-btn"
+          class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 cursor-pointer">Reset Default</button>
+        <div class="flex items-center gap-2">
+          <button type="button" id="cancel-api-modal"
+            class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 cursor-pointer">Cancel</button>
+          <button type="submit"
+            class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-xs font-semibold text-white cursor-pointer">Save & Reconnect</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 
-        let socket = null;
-        let powerChart = null;
-        let utilChart = null;
-        let trainingChart = null;
-        let isBackendOnline = false;
-        let uploadedWorkloadTrace = null;
-        const DEFAULT_PROD_API_URL = "https://cloudsim-drl-backend.onrender.com";
-
-        function getApiBaseUrl() {
-            const stored = localStorage.getItem("CLOUDSIM_API_URL");
-            if (stored && stored.trim()) return sanitizeUrl(stored.trim());
-            const host = window.location.hostname;
-            if (host === "localhost" || host === "127.0.0.1") return `${window.location.protocol}//${host}:8000`;
-            return DEFAULT_PROD_API_URL;
-        }
-
-        function sanitizeUrl(raw) {
-            let clean = raw.replace(/\/+\$/, "");
-            if (window.location.protocol === "https:" && clean.startsWith("http://") && !clean.includes("localhost")) {
-                clean = clean.replace(/^http:\/\//, "https://");
-            }
-            return clean;
-        }
-
-        function getWebSocketUrl() {
-            const apiBase = getApiBaseUrl();
-            const parsed = new URL(apiBase, window.location.origin);
-            const isSecure = window.location.protocol === "https:" || parsed.protocol === "https:";
-            return `${isSecure ? "wss:" : "ws:"}//${parsed.host}/ws/telemetry`;
-        }
-
-        function switchTab(tab) {
-            ['telemetry', 'training', 'mdp'].forEach(t => {
-                document.getElementById(`view-${t}`).classList.add('hidden');
-                document.getElementById(`tab-${t}`).className = "py-2.5 border-b-2 border-transparent text-gray-500 hover:text-gray-900 flex items-center gap-2 cursor-pointer";
-            });
-            document.getElementById(`view-${tab}`).classList.remove('hidden');
-            document.getElementById(`tab-${tab}`).className = "py-2.5 border-b-2 border-blue-600 text-blue-600 flex items-center gap-2 cursor-pointer";
-            if (tab === 'training') renderTrainingChart();
-        }
-
-        async function checkBackendHealth(manual = false) {
-            const apiBase = getApiBaseUrl();
-            document.getElementById("swagger-link").href = `${apiBase}/docs`;
-            document.getElementById("api-host-label").textContent = new URL(apiBase).host;
-
-            try {
-                const res = await fetch(`${apiBase}/api/v1/health`, { signal: AbortSignal.timeout(3000) });
-                if (res.ok) {
-                    const data = await res.json();
-                    isBackendOnline = true;
-                    document.getElementById("warmup-banner").classList.add("hidden");
-                    document.getElementById("backend-status-led").className = "w-2 h-2 rounded-full bg-emerald-600 animate-pulse";
-                    document.getElementById("backend-status-text").innerHTML = 'Backend <span class="text-emerald-700 font-semibold">Online</span>';
-                    document.getElementById("model-status-val").textContent = data.model_loaded ? "Converged (50k)" : "Fallback";
-                    initWebSocket();
-                    return;
-                }
-            } catch (e) { }
-
-            isBackendOnline = false;
-            document.getElementById("warmup-banner").classList.remove("hidden");
-            document.getElementById("backend-status-led").className = "w-2 h-2 rounded-full bg-amber-500 animate-pulse";
-            document.getElementById("backend-status-text").innerHTML = 'Backend <span class="text-amber-600 font-semibold">Offline (Demo)</span>';
-            document.getElementById("model-status-val").textContent = "Demo Replay";
-            renderTelemetryFrame(getDemoTelemetryFrame());
-        }
-
-        function initWebSocket() {
-            if (socket) try { socket.close(); } catch (e) { }
-            socket = new WebSocket(getWebSocketUrl());
-            socket.onopen = () => {
-                document.getElementById("ws-indicator").className = "w-2 h-2 rounded-full bg-emerald-600 animate-pulse";
-                document.getElementById("ws-label").textContent = "Live Stream: Connected";
-            };
-            socket.onmessage = (event) => {
-                renderTelemetryFrame(JSON.parse(event.data));
-            };
-            socket.onclose = () => {
-                document.getElementById("ws-indicator").className = "w-2 h-2 rounded-full bg-gray-400";
-                document.getElementById("ws-label").textContent = "Live Stream: Standby";
-            };
-        }
-
-        function renderTelemetryFrame(data) {
-            if (data.power_watts !== undefined) {
-                document.getElementById("kpi-power").textContent = data.power_watts.toFixed(1);
-                const saving = Math.max(0, ((1250.0 - data.power_watts) / 1250.0) * 100);
-                document.getElementById("kpi-power-saving").textContent = `${saving.toFixed(1)}% energy saved`;
-            }
-            if (data.cumulative_energy_kwh !== undefined) document.getElementById("kpi-energy").textContent = data.cumulative_energy_kwh.toFixed(3);
-            if (data.sla_percent !== undefined) document.getElementById("kpi-sla").textContent = data.sla_percent.toFixed(2);
-            if (data.total_migrations !== undefined) document.getElementById("kpi-migrations").textContent = data.total_migrations;
-            if (data.active_hosts !== undefined) document.getElementById("kpi-active-hosts").textContent = data.active_hosts;
-            if (data.active_shutdowns !== undefined) document.getElementById("kpi-sleep-hosts").textContent = data.active_shutdowns;
-            if (data.edp !== undefined) document.getElementById("kpi-edp").textContent = (data.edp / 1000000.0).toFixed(2);
-
-            if (data.hosts) renderRackBlades(data.hosts);
-            if (data.vms) renderVmMatrix(data.vms);
-            if (data.power_watts) updateCharts(data);
-        }
-
-        function renderRackBlades(hosts) {
-            let rA = "", rB = "";
-            hosts.forEach(h => {
-                const isHigh = h.cpu_percent >= 80;
-                const statusClass = h.status === "ACTIVE" ? (isHigh ? "high-load" : "active") : "sleeping";
-                const html = `
-                    <div class="blade-server ${statusClass} p-3 text-xs">
-                        <div class="flex justify-between font-mono font-bold mb-1">
-                            <span>Host-${String(h.id).padStart(2, '0')} (${h.status})</span>
-                            <span>${h.power_watts} W</span>
-                        </div>
-                        <div class="space-y-1">
-                            <div class="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
-                                <div class="bg-emerald-600 h-full" style="width: ${h.cpu_percent}%"></div>
-                            </div>
-                        </div>
-                    </div>`;
-                if (h.id < 5) rA += html; else rB += html;
-            });
-            document.getElementById("rack-a-blades").innerHTML = rA;
-            document.getElementById("rack-b-blades").innerHTML = rB;
-        }
-
-        function renderVmMatrix(vms) {
-            document.getElementById("vm-matrix").innerHTML = vms.map(v => `
-                <div class="p-1.5 rounded border border-blue-200 bg-blue-50 text-center text-xs font-mono">
-                    <div class="font-bold">VM-${String(v.id).padStart(2, '0')}</div>
-                    <div class="text-[10px] text-gray-500">Host-${v.allocated_host}</div>
-                </div>
-            `).join('');
-        }
-
-        function getDemoTelemetryFrame() {
-            return {
-                power_watts: 973.3,
-                cumulative_energy_kwh: 1.646,
-                sla_percent: 0.0,
-                total_migrations: 31,
-                active_hosts: 6,
-                active_shutdowns: 4,
-                edp: 1950000.0,
-                hosts: Array.from({ length: 10 }, (_, i) => ({
-                    id: i, status: i < 6 ? 'ACTIVE' : 'SLEEPING',
-                    cpu_percent: i < 6 ? 45 + i * 5 : 0, ram_percent: i < 6 ? 50 : 0,
-                    power_watts: i < 6 ? 160 : 0
-                })),
-                vms: Array.from({ length: 20 }, (_, i) => ({ id: i, allocated_host: i % 6 }))
-            };
-        }
-
-        function initCharts() {
-            const ctxP = document.getElementById('powerChart').getContext('2d');
-            powerChart = new Chart(ctxP, {
-                type: 'line',
-                data: { labels: [], datasets: [{ label: 'Power (W)', data: [], borderColor: '#059669', fill: true }] },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
-
-            const ctxU = document.getElementById('utilizationChart').getContext('2d');
-            utilChart = new Chart(ctxU, {
-                type: 'bar',
-                data: { labels: ['H0', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'H7', 'H8', 'H9'], datasets: [{ label: 'CPU %', data: [], backgroundColor: '#2563EB' }] },
-                options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
-            });
-        }
-
-        function updateCharts(data) {
-            if (!powerChart || !utilChart) return;
-            powerChart.data.labels.push(new Date().toLocaleTimeString());
-            powerChart.data.datasets[0].data.push(data.power_watts);
-            if (powerChart.data.labels.length > 20) {
-                powerChart.data.labels.shift();
-                powerChart.data.datasets[0].data.shift();
-            }
-            powerChart.update('none');
-
-            utilChart.data.datasets[0].data = data.hosts.map(h => h.cpu_percent);
-            utilChart.update('none');
-        }
-
-        function renderTrainingChart() {
-            const ctx = document.getElementById('trainingChart').getContext('2d');
-            if (trainingChart) trainingChart.destroy();
-            trainingChart = new Chart(ctx, {
-                type: 'line',
-                data: {
-                    labels: [5000, 10000, 20000, 30000, 40000, 50000],
-                    datasets: [{ label: 'Mean Reward', data: [-9.8, -7.5, -6.1, -5.8, -5.75, -5.74], borderColor: '#2563EB' }]
-                },
-                options: { responsive: true, maintainAspectRatio: false }
-            });
-        }
-
-        async function startSimulation() {
-            if (socket && socket.readyState === WebSocket.OPEN) {
-                socket.send(JSON.stringify({
-                    action: 'START',
-                    policy: document.getElementById('policy-select').value,
-                    workload_pattern: document.getElementById('workload-select').value
-                }));
-            }
-        }
-
-        async function stopSimulation() {
-            if (socket && socket.readyState === WebSocket.OPEN) {
-                socket.send(JSON.stringify({ action: 'STOP' }));
-            }
-        }
-
-        async function testInference() {
-            const apiBase = getApiBaseUrl();
-            const box = document.getElementById('inference-result-box');
-            box.classList.remove('hidden');
-            try {
-                const res = await fetch(`${apiBase}/api/v1/predict`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ observation: Array(40).fill(0.5) })
-                });
-                const json = await res.json();
-                document.getElementById('inf-status').textContent = '200 OK';
-                document.getElementById('inf-latency').textContent = `${json.inference_latency_ms} ms`;
-            } catch (e) {
-                document.getElementById('inf-status').textContent = 'Offline';
-            }
-        }
-
-        function openBenchmarkModal() { document.getElementById('benchmark-modal').classList.remove('hidden'); }
-        function closeBenchmarkModal() { document.getElementById('benchmark-modal').classList.add('hidden'); }
-        function openApiConfigModal() { document.getElementById('api-config-modal').classList.remove('hidden'); }
-        function closeApiConfigModal() { document.getElementById('api-config-modal').classList.add('hidden'); }
-        function saveApiBaseUrl() {
-            localStorage.setItem("CLOUDSIM_API_URL", document.getElementById('custom-api-input').value);
-            closeApiConfigModal();
-            checkBackendHealth(true);
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            initCharts();
-            checkBackendHealth();
-            setInterval(() => {
-                document.getElementById("live-clock").textContent = new Date().toUTCString().split(" ")[4] + " UTC";
-            }, 1000);
-        });
-    </script>
+  <script type="module" src="/src/main.js"></script>
 </body>
-
 </html>

@@ -359,19 +359,47 @@ class CloudSimEnv(gym.Env):
         Returns boolean action mask for MaskablePPO.
         Shape: (num_vms * num_hosts,) = (200,)
         Masks out destination hosts whose RAM utilization would exceed 95%.
+        Safe fallback guard: if all active hosts exceed 95% RAM, wakes a sleeping host
+        or routes/queues onto the least-loaded host instead of returning all-False or NaN.
         """
         mask = np.ones((self.num_vms, self.num_hosts), dtype=bool)
         if self._current_obs is not None:
-            ram_util = self._current_obs[self.num_hosts : 2 * self.num_hosts]
+            obs = np.nan_to_num(self._current_obs, nan=0.0, posinf=1.0, neginf=0.0)
+            ram_util = obs[self.num_hosts : 2 * self.num_hosts]
+            queue_ratio = (
+                obs[3 * self.num_hosts : 4 * self.num_hosts]
+                if len(obs) >= 4 * self.num_hosts
+                else np.zeros(self.num_hosts, dtype=np.float32)
+            )
             for h in range(self.num_hosts):
                 if ram_util[h] >= 0.95:
                     mask[:, h] = False
 
-            # Ensure every VM has at least one valid action (staying on current host)
+            # Safe fallback guard when all hosts (or all active hosts) exceed 95% RAM
+            active_hosts = [
+                h for h in range(self.num_hosts)
+                if queue_ratio[h] > 0.001 or np.any(self.vm_allocations == h)
+            ]
+            sleeping_hosts = [h for h in range(self.num_hosts) if h not in active_hosts]
+            all_active_saturated = (len(active_hosts) > 0) and all(ram_util[h] >= 0.95 for h in active_hosts)
+
+            if all_active_saturated and sleeping_hosts:
+                best_wake = min(sleeping_hosts, key=lambda h: float(ram_util[h]))
+                mask[:, best_wake] = True
+
+            if not np.any(mask):
+                if sleeping_hosts:
+                    best_wake = min(sleeping_hosts, key=lambda h: float(ram_util[h]))
+                    mask[:, best_wake] = True
+                else:
+                    best_host = int(np.argmin(ram_util + 0.25 * queue_ratio))
+                    mask[:, best_host] = True
+
+            # Per-VM guarantee: never leave any VM row with zero valid targets
             for vm in range(self.num_vms):
                 if not np.any(mask[vm]):
-                    curr_h = self.vm_allocations[vm]
-                    mask[vm, curr_h] = True
+                    best_host = int(np.argmin(ram_util))
+                    mask[vm, best_host] = True
 
         return mask.reshape(-1)
 

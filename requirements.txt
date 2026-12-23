@@ -1,6 +1,7 @@
 absl-py==2.5.0
 cloudpickle==3.1.2
 Farama-Notifications==0.0.6
+fastapi>=0.115.0
 filelock==3.32.5
 fsspec==2026.7.0
 grpcio==1.83.1
@@ -15,7 +16,10 @@ packaging==26.3
 pillow==12.3.0
 pandas>=2.0.0
 protobuf==7.36.1
+pydantic>=2.0.0
+python-multipart>=0.0.9
 pyzmq>=25.0.0
+requests>=2.31.0
 sb3-contrib>=2.0.0
 setuptools==84.0.0
 scipy>=1.10.0
@@ -25,4 +29,6 @@ tensorboard==2.21.0
 tensorboard-data-server==0.7.2
 torch>=2.0.0
 typing_extensions==4.16.0
+uvicorn[standard]>=0.30.0
+websockets>=12.0
 Werkzeug==3.1.8

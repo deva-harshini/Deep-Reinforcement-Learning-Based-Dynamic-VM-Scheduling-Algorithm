@@ -10,13 +10,23 @@ COPY src/ src/
 RUN mvn clean package dependency:copy-dependencies -DskipTests
 
 # -----------------------------------------------------------------------------
-# Stage 2: Production Python Runtime (Python 3.12 + Java JRE)
+# Stage 2: Build Frontend Dashboard (Vite + Tailwind)
 # -----------------------------------------------------------------------------
-FROM python:3.12-slim
+FROM node:20-alpine AS web-builder
+
+WORKDIR /web
+COPY web_dashboard/package*.json ./
+RUN npm ci
+COPY web_dashboard/ ./
+RUN npm run build
+
+# -----------------------------------------------------------------------------
+# Stage 3: Production Python Runtime (Python 3.11 + Java JRE)
+# -----------------------------------------------------------------------------
+FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies & default Java runtime for ZeroMQ Java simulation
 RUN apt-get update && apt-get install -y --no-install-recommends \
     default-jre-headless \
     build-essential \
@@ -24,29 +34,24 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Dynamic Java path
 ENV JAVA_HOME=/usr/lib/jvm/default-java
 ENV PATH="${JAVA_HOME}/bin:${PATH}"
 
-# Install Python requirements
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip
-RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir fastapi uvicorn websockets pydantic requests gunicorn
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
 
-# Copy Java JAR and dependencies from builder stage
 COPY --from=java-builder /build/target/*.jar /app/app.jar
 COPY --from=java-builder /build/target/dependency /app/lib/
-# Copy Python codebase, models, and dashboard
 COPY python_agent/ python_agent/
 COPY web_backend/ web_backend/
-COPY web_dashboard/ web_dashboard/
+COPY --from=web-builder /web/index.html web_dashboard/index.html
+COPY --from=web-builder /web/dist web_dashboard/dist
 COPY models/ models/
 COPY entrypoint.sh /app/entrypoint.sh
 
 RUN chmod +x /app/entrypoint.sh
 
-# Environment variables
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
 ENV PORT=8000

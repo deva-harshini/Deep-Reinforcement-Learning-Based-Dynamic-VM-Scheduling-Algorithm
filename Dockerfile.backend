@@ -1,31 +1,41 @@
 # -----------------------------------------------------------------------------
-# CloudSim DRL Scheduler: Backend API Gateway & Model Server
+# Stage 1: Build Frontend Dashboard (Vite + Tailwind)
 # -----------------------------------------------------------------------------
-FROM python:3.10-slim
+FROM node:20-alpine AS web-builder
+
+WORKDIR /web
+COPY web_dashboard/package*.json ./
+RUN npm ci
+COPY web_dashboard/ ./
+RUN npm run build
+
+# -----------------------------------------------------------------------------
+# Stage 2: Backend API Gateway & PyTorch Model Server
+# -----------------------------------------------------------------------------
+FROM python:3.11-slim
 
 WORKDIR /app
 
-# System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     libzmq3-dev \
     curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Python requirements
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-RUN pip install --no-cache-dir fastapi uvicorn websockets pydantic requests
 
-# Copy source code, models, and frontend
 COPY python_agent/ python_agent/
 COPY web_backend/ web_backend/
-COPY web_dashboard/ web_dashboard/
 COPY models/ models/
+COPY --from=web-builder /web/index.html web_dashboard/index.html
+COPY --from=web-builder /web/dist web_dashboard/dist
 
 EXPOSE 8000
 
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONPATH=/app
+ENV HOST=0.0.0.0
+ENV PORT=8000
 
-CMD ["uvicorn", "web_backend.server:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["sh", "-c", "uvicorn web_backend.server:app --host ${HOST} --port ${PORT} --workers 1"]

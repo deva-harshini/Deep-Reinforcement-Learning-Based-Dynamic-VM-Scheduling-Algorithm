@@ -10,6 +10,10 @@ cloudsimplus-master/
 .vscode/
 .metadata/
 
+# Node / Frontend build artifacts
+node_modules/
+web_dashboard/dist/
+
 # Secrets / environment files
 .env
 .env.*
