@@ -186,11 +186,13 @@ class SimulationRunner:
             self.engine_mode = bridge.engine_mode
 
         obs, info = bridge.reset(seed=seed)
-        current_allocations = [i % 10 for i in range(20)]
+        current_allocations = list(info.get("current_hosts", [0, 0, 1, 1, 2, 2, 3, 4, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 3, 4]))
+        vm_last_migration_step = list(info.get("vm_last_migration_step", [-10] * 20))
         cumulative_energy_kwh = 0.0
         total_migrations = 0
         total_sla_violations = 0
         powers: List[float] = []
+        rewards: List[float] = []
         sla_percents: List[float] = []
         edps_mjs: List[float] = []
         sleep_counts: List[int] = []
@@ -213,6 +215,8 @@ class SimulationRunner:
                     action_masks=action_masks,
                     deterministic=True,
                     current_allocations=current_allocations,
+                    current_step=step,
+                    vm_last_migration_step=vm_last_migration_step,
                     seed=seed + step,
                 )
 
@@ -220,6 +224,7 @@ class SimulationRunner:
                 prev_hosts = info.get("prev_hosts", list(current_allocations))
                 curr_hosts = info.get("current_hosts", [int(a) for a in action])
                 current_allocations = list(curr_hosts)
+                vm_last_migration_step = list(info.get("vm_last_migration_step", vm_last_migration_step))
 
                 power_w = float(info.get("power_watts", 950.0))
                 baseline_w = float(info.get("static_baseline_watts", 1250.0))
@@ -236,6 +241,7 @@ class SimulationRunner:
                 total_sla_violations += sla_v
 
                 powers.append(power_w)
+                rewards.append(float(reward))
                 power_series.append(round(power_w, 2))
                 sla_percents.append(sla_pct)
                 edps_mjs.append(edp_mjs)
@@ -328,6 +334,7 @@ class SimulationRunner:
         avg_power = float(np.mean(powers)) if powers else 0.0
         avg_sla = float(np.mean(sla_percents)) if sla_percents else 0.0
         final_edp_mjs = float(edps_mjs[-1]) if edps_mjs else 0.0
+        mean_reward = float(np.mean(rewards)) if rewards else 0.0
 
         return {
             "algorithm": canonical_algo,
@@ -348,6 +355,7 @@ class SimulationRunner:
             "avg_sleeping_hosts": round(float(np.mean(sleep_counts)), 1) if sleep_counts else 0.0,
             "edp_mjs": round(final_edp_mjs, 4),
             "final_edp": round(final_edp_mjs * 1_000_000.0, 2),
+            "mean_reward": round(mean_reward, 3),
             "power_series": power_series,
             "status": "COMPLETED",
         }

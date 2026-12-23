@@ -56,8 +56,11 @@ class PythonDatacenterEnv:
     STATIC_BASELINE_WATTS = 1250.0
 
     ALPHA_POWER = 0.005
-    BETA_SLA = 2.0
-    GAMMA_MIGRATION = 0.5
+    BETA_SLA = 2.5
+    GAMMA_MIGRATION = 1.2
+    DELTA_ACTIVE_HOST = 0.35
+    MIGRATION_COOLDOWN_STEPS = 4
+    MAX_NON_EMERGENCY_MIGRATIONS_PER_STEP = 2
 
     def __init__(
         self,
@@ -104,7 +107,8 @@ class PythonDatacenterEnv:
                 "bw_mbps": 1000.0,
             })
 
-        self.vm_host: List[int] = [i % self.NUM_HOSTS for i in range(self.NUM_VMS)]
+        self.vm_host: List[int] = self._initial_vm_placement()
+        self.vm_last_migration_step: List[int] = [-10] * self.NUM_VMS
         self.vm_cpu_util: np.ndarray = np.full(self.NUM_VMS, 0.40, dtype=np.float64)
         self.current_step = 0
         self.sim_time = 0.0
@@ -112,10 +116,22 @@ class PythonDatacenterEnv:
         self.total_sla_throttling_sec = 0.0
         self.total_execution_sec = 0.0
         self.total_migrations = 0
+        self.cooldown_skips = 0
+        self.cap_skips = 0
         self.queued_vms: List[int] = []
         self.woken_hosts: List[int] = []
         self.safe_fallback_events = 0
         self._current_obs: np.ndarray = np.zeros(self.OBS_DIM, dtype=np.float32)
+
+    @staticmethod
+    def _initial_vm_placement() -> List[int]:
+        """Initial heterogeneous placement across all 10 hosts (strictly < 95% RAM)."""
+        # 15 VMs across Rack A (H0..H4), 5 VMs across Rack B (H5..H9)
+        return [
+            0, 0, 1, 1, 2, 2, 3, 4,   # Small VMs (2GB)
+            0, 1, 2, 3, 4, 5, 6, 7,   # Medium VMs (4GB)
+            8, 9, 3, 4,               # Large VMs (4GB)
+        ]
 
     def _specpower_watts(self, host_idx: int, cpu_util: float) -> float:
         u = float(np.clip(cpu_util, 0.0, 1.0))
@@ -242,14 +258,16 @@ class PythonDatacenterEnv:
             self.seed = int(seed)
         self.rng = np.random.default_rng(self.seed)
 
-        # Initial balanced placement (2 VMs per host)
-        self.vm_host = [i % self.NUM_HOSTS for i in range(self.NUM_VMS)]
+        self.vm_host = self._initial_vm_placement()
+        self.vm_last_migration_step = [-10] * self.NUM_VMS
         self.current_step = 0
         self.sim_time = 1.0
         self.cumulative_energy_joules = 0.0
         self.total_sla_throttling_sec = 0.0
         self.total_execution_sec = 0.0
         self.total_migrations = 0
+        self.cooldown_skips = 0
+        self.cap_skips = 0
         self.queued_vms = []
         self.woken_hosts = []
         self.safe_fallback_events = 0
@@ -270,6 +288,8 @@ class PythonDatacenterEnv:
             "edp_mjs": 0.0,
             "total_energy_joules": 0.0,
             "hosts": agg["hosts"],
+            "current_hosts": list(self.vm_host),
+            "vm_last_migration_step": list(self.vm_last_migration_step),
             "queued_vms": [],
             "woken_hosts": [],
         }
@@ -280,7 +300,7 @@ class PythonDatacenterEnv:
         self.sim_time += self.STEP_DURATION_SEC
         prev_hosts = list(self.vm_host)
 
-        # Compute current host RAM & MIPS occupancy
+        # Compute current host RAM & MIPS occupancy prior to migrations
         host_ram_used = np.zeros(self.NUM_HOSTS, dtype=np.float64)
         host_mips_used = np.zeros(self.NUM_HOSTS, dtype=np.float64)
         was_sleeping = [True] * self.NUM_HOSTS
@@ -290,6 +310,7 @@ class PythonDatacenterEnv:
             was_sleeping[h_id] = False
 
         migrations_this_step = 0
+        non_emergency_migrations = 0
         host_migration_counts = np.zeros(self.NUM_HOSTS, dtype=np.int32)
         self.queued_vms = []
         self.woken_hosts = []
@@ -302,12 +323,26 @@ class PythonDatacenterEnv:
             if target_h == curr_h:
                 continue
 
+            curr_cpu_ratio = host_mips_used[curr_h] / self.host_specs[curr_h]["total_mips"]
+            curr_ram_ratio = host_ram_used[curr_h] / self.host_specs[curr_h]["ram_mb"]
+            is_emergency = (curr_cpu_ratio >= self.SLA_CPU_THRESHOLD) or (curr_ram_ratio >= self.RAM_MASK_THRESHOLD)
+
+            # Stability guard 1: 4-step migration cooldown per VM for non-emergency moves
+            if not is_emergency and (self.current_step - self.vm_last_migration_step[vm_id]) < self.MIGRATION_COOLDOWN_STEPS:
+                self.cooldown_skips += 1
+                continue
+
+            # Stability guard 2: Cap non-emergency migrations at 2 VMs per tick
+            if not is_emergency and non_emergency_migrations >= self.MAX_NON_EMERGENCY_MIGRATIONS_PER_STEP:
+                self.cap_skips += 1
+                continue
+
             vm_ram = self.vm_specs[vm_id]["ram_mb"]
             vm_mips = self.vm_specs[vm_id]["total_mips"] * self.vm_cpu_util[vm_id]
             target_ram_cap = self.host_specs[target_h]["ram_mb"]
 
-            # Enforce physical RAM limit; if target is full, wake a sleeping host or queue
-            if host_ram_used[target_h] + vm_ram <= target_ram_cap:
+            # Enforce physical 95% RAM threshold on destination host (hard physical limit fallback)
+            if host_ram_used[target_h] + vm_ram <= target_ram_cap * self.RAM_MASK_THRESHOLD:
                 if was_sleeping[target_h]:
                     was_sleeping[target_h] = False
                     if target_h not in self.woken_hosts:
@@ -317,14 +352,17 @@ class PythonDatacenterEnv:
                 host_ram_used[target_h] += vm_ram
                 host_mips_used[target_h] += vm_mips
                 self.vm_host[vm_id] = target_h
+                self.vm_last_migration_step[vm_id] = self.current_step
                 migrations_this_step += 1
+                if not is_emergency:
+                    non_emergency_migrations += 1
                 host_migration_counts[curr_h] += 1
                 host_migration_counts[target_h] += 1
             else:
                 # Safe fallback: wake a sleeping host with enough RAM or queue the VM safely
                 sleeping_candidates = [
                     h for h in range(self.NUM_HOSTS)
-                    if was_sleeping[h] and host_ram_used[h] + vm_ram <= self.host_specs[h]["ram_mb"]
+                    if was_sleeping[h] and host_ram_used[h] + vm_ram <= self.host_specs[h]["ram_mb"] * self.RAM_MASK_THRESHOLD
                 ]
                 if sleeping_candidates:
                     wake_h = sleeping_candidates[0]
@@ -336,7 +374,10 @@ class PythonDatacenterEnv:
                     host_ram_used[wake_h] += vm_ram
                     host_mips_used[wake_h] += vm_mips
                     self.vm_host[vm_id] = wake_h
+                    self.vm_last_migration_step[vm_id] = self.current_step
                     migrations_this_step += 1
+                    if not is_emergency:
+                        non_emergency_migrations += 1
                     host_migration_counts[curr_h] += 1
                     host_migration_counts[wake_h] += 1
                 else:
@@ -349,6 +390,7 @@ class PythonDatacenterEnv:
         power_watts = float(agg["power_watts"])
         sla_violations = int(agg["sla_violations"])
         active_shutdowns = int(agg["active_shutdowns"])
+        active_hosts = int(agg["active_hosts"])
 
         self.total_migrations += migrations_this_step
         self.cumulative_energy_joules += power_watts * self.STEP_DURATION_SEC
@@ -368,6 +410,7 @@ class PythonDatacenterEnv:
             self.ALPHA_POWER * power_watts
             + self.BETA_SLA * sla_violations
             + self.GAMMA_MIGRATION * migrations_this_step
+            + self.DELTA_ACTIVE_HOST * active_hosts
         )
         done = self.current_step >= self.MAX_STEPS
 
@@ -379,14 +422,16 @@ class PythonDatacenterEnv:
             "sla_violations": sla_violations,
             "sla_percent": round(sla_percent, 4),
             "migrations": migrations_this_step,
+            "non_emergency_migrations": non_emergency_migrations,
             "active_shutdowns": active_shutdowns,
-            "active_hosts": agg["active_hosts"],
+            "active_hosts": active_hosts,
             "edp": round(edp_js, 2),
             "edp_mjs": round(edp_mjs, 4),
             "total_energy_joules": round(self.cumulative_energy_joules, 2),
             "hosts": agg["hosts"],
             "prev_hosts": prev_hosts,
             "current_hosts": list(self.vm_host),
+            "vm_last_migration_step": list(self.vm_last_migration_step),
             "queued_vms": list(self.queued_vms),
             "woken_hosts": list(self.woken_hosts),
             "safe_fallback_events": self.safe_fallback_events,
